@@ -256,13 +256,23 @@ proxy_config:
     # ingested, so leaving those on multiplies series by every key x IP x
     # user-agent seen. team + model is what the cost dashboard joins on.
     #
-    # `user` is deliberately NOT here. Per-user series would be
-    # teams x models x users, which is where this stops being cheap. Per-user
-    # spend stays in LiteLLM's own DailyUserSpend table and its UI.
+    # Only the spend metric carries `user` + `user_email`, so the AMP cost alert
+    # (LiteLLMUserHourlySpendHigh) can name who is spending. The two are 1:1, so
+    # this is teams x models x users for one metric: 8 users in Oct 2026, a
+    # rounding error. Token metrics stay team + model. Revisit if users reach
+    # the hundreds; DailyUserSpend in LiteLLM's DB has per-user spend regardless.
     prometheus_metrics_config:
-      - group: cost
+      - group: spend
         metrics:
           - litellm_spend_metric
+        include_labels:
+          - team
+          - team_alias
+          - model
+          - user
+          - user_email
+      - group: cost
+        metrics:
           - litellm_input_tokens_metric
           - litellm_output_tokens_metric
           - litellm_input_cached_tokens_metric
