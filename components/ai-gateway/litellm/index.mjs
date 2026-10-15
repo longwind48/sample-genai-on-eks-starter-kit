@@ -115,6 +115,14 @@ export async function install() {
     integration.o11y.phoenix = true;
     callbacks.push("arize_phoenix");
   }
+  // CloudWatch Omni. The collector is deployed by genai-on-eks-observability, not
+  // this repo: Omni's trace endpoint takes SigV4 only and LiteLLM's OTLP exporter
+  // cannot sign, so spans go to the collector and it signs with Pod Identity.
+  result = await $`kubectl get svc -n observability otel-collector --ignore-not-found`;
+  if (result.stdout.includes("otel-collector")) {
+    integration.o11y.omni = true;
+    callbacks.push("otel");
+  }
   integration.o11y.config = {
     callbacks: JSON.stringify(callbacks),
     success_callback: JSON.stringify(successCallback),

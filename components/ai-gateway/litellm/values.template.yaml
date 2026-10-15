@@ -154,6 +154,28 @@ envVars:
   PHOENIX_COLLECTOR_ENDPOINT: http://phoenix-svc.phoenix:4317/v1/traces
   PHOENIX_COLLECTOR_HTTP_ENDPOINT: http://phoenix-svc.phoenix:6006/v1/traces
   {{/if}}
+  {{#if @root.integration.o11y.omni}}
+  # OTel v2: one trace per request (HTTP, auth, guardrails, LLM call, DB writes)
+  # with gen_ai.* attributes, the vocabulary Omni reads. Independent of the
+  # langfuse callback above, which keeps running unchanged.
+  LITELLM_OTEL_V2: "true"
+  OTEL_EXPORTER: otlp_http
+  OTEL_ENDPOINT: http://otel-collector.observability:4318
+  OTEL_SERVICE_NAME: litellm
+  # Prompts and responses on spans, matching what Langfuse already stores
+  # (turn_off_message_logging: false). The default is metadata only.
+  OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: span_only
+  # X-Ray's OTLP endpoint rejects any span over 200KB. An LLM span carries up to
+  # four content blobs (input/output messages, system instructions, tool
+  # definitions), so cap each at 32K chars.
+  # ponytail: truncation keeps the start of each blob, so long conversations lose
+  # their newest turns in Omni (Langfuse keeps the full text). Revisit if Omni
+  # needs whole transcripts.
+  OTEL_SPAN_ATTRIBUTE_VALUE_LENGTH_LIMIT: "32768"
+  # The legacy mapper writes the prompt again under Traceloop names - a second
+  # copy against the same 200KB budget, for dashboards that do not exist here.
+  LITELLM_OTEL_LEGACY_COMPAT: "false"
+  {{/if}}
 
 ingress:
   # Internal ALB only. Public access is via the CloudFront + WAF edge (VPC origin),
