@@ -55,6 +55,19 @@ spec:
           ports:
             - name: http
               containerPort: 80
+          # Without this the pod is Ready the moment the container starts, while
+          # TEI is still warming up (3m19s on 2026-11-12), so LiteLLM health checks
+          # hit a backend that refuses connections and the model reads unhealthy.
+          # /health returns 503 until warmup's test forward pass succeeds.
+          # ponytail: readiness only, no startupProbe - a startup failure kills the
+          # container, and a first-run weight download has no bounded duration.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            # /health queues behind in-flight batches on the CPU backend.
+            timeoutSeconds: 5
           resources:
             requests:
               cpu: 500m
