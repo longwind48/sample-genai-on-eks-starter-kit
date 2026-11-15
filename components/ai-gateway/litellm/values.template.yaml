@@ -209,7 +209,12 @@ proxy_config:
   general_settings:
     master_key: os.environ/PROXY_MASTER_KEY
     store_model_in_db: true
-    store_prompts_in_spend_logs: true
+    # false: Langfuse and Omni already keep prompts. Measured 2026-11-15 this is
+    # NOT what makes SpendLogs big - messages/response/proxy_server_request were
+    # already empty with it true. Row size is metadata: model_map_information
+    # (~5.4KB, every row) and guardrail_information (Bedrock Guardrail results,
+    # up to 2.2MB per row; it OOMKilled the budget exporter reading /spend/logs/v2).
+    store_prompts_in_spend_logs: false
     max_budget: 10000
     budget_duration: 30d
     # VPC deployment: keep serving if the spend DB blips (per LiteLLM prod guide).
