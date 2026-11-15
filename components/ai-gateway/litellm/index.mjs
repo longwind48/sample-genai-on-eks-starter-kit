@@ -167,7 +167,10 @@ export async function install() {
     valuesVars.MLFLOW_PASSWORD = process.env.MLFLOW_PASSWORD;
   }
   fs.writeFileSync(valuesRenderedPath, valuesTemplate(valuesVars));
-  await $`helm upgrade --install litellm oci://ghcr.io/berriai/litellm-helm --namespace litellm --create-namespace -f ${valuesRenderedPath}`;
+  // Pinned: unpinned, every install pulled the newest chart, so a values-only
+  // change also jumped the chart (1.81.3 -> 1.91.3 broke Bedrock Mantle). Bump
+  // deliberately; 1.93.0 is what us-east-1 runs as of 2026-11-15.
+  await $`helm upgrade --install litellm oci://ghcr.io/berriai/litellm-helm --version 1.93.0 --namespace litellm --create-namespace -f ${valuesRenderedPath}`;
 }
 
 export async function uninstall() {
