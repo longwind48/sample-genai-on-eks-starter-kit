@@ -4,7 +4,7 @@ import asyncio
 import copy
 import unittest
 
-from codex_compat import proxy_handler_instance
+from codex_compat import proxy_handler_instance, LiteLLMCompletionResponsesConfig
 
 
 IMAGE = {"type": "input_image", "image_url": "data:image/png;base64,original", "detail": "original"}
@@ -26,7 +26,33 @@ def normalize(items, model="bedrock/gpt-6-astra"):
     return adapt({"model": model, "input": items})["input"]
 
 
+class ReasoningTest(unittest.TestCase):
+    def test_gpt61_responses_effort_survives_translation(self):
+        for model in [
+            "bedrock/gpt-6.1-sol", "global.openai.gpt-6.1-terra", "bedrock/gpt-6.2-sol",
+            "global.openai.gpt-6.2-astra", "bedrock/amazon-ergo-1.0", "global.amazon.ergo-1.0",
+        ]:
+            data = {"reasoning": {"effort": "xhigh", "summary": "auto"}}
+            before = copy.deepcopy(data)
+            adapted = LiteLLMCompletionResponsesConfig.transform_responses_api_request_to_chat_completion_request(
+                model=model, input="Hello", responses_api_request=data, custom_llm_provider="bedrock"
+            )
+            self.assertEqual(adapted["reasoning"], {"effort": "xhigh"})
+            self.assertNotIn("reasoning_effort", adapted)
+            self.assertEqual(data, before)
+
+
 class ImageToolResultsTest(unittest.TestCase):
+    def test_gpt61_image_results_and_compaction(self):
+        for model in [
+            "bedrock/gpt-6.1-sol", "bedrock/gpt-6.1-terra", "bedrock/gpt-6.2-astra",
+            "bedrock/gpt-6.2-sol", "bedrock/amazon-ergo-1.0",
+        ]:
+            with self.subTest(model=model):
+                adapted = adapt({"model": model, "input": [call("a"), result("a", [IMAGE])]})
+                self.assertEqual(adapted["input"][2]["content"][1], IMAGE)
+                self.assertEqual(adapted["tools"][0]["name"], "dummy_tool")
+
     def test_image_only_result_keeps_call_and_image(self):
         items = normalize([call("a"), result("a", [IMAGE])])
         self.assertEqual(len(items), 3)
