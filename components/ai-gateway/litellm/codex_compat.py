@@ -1,4 +1,5 @@
 from litellm.integrations.custom_logger import CustomLogger
+from litellm.litellm_core_utils.prompt_templates import factory
 from litellm.responses.litellm_completion_transformation.transformation import LiteLLMCompletionResponsesConfig
 
 
@@ -26,6 +27,26 @@ def _transform_bedrock_reasoning(*args, **kwargs):
 LiteLLMCompletionResponsesConfig.transform_responses_api_request_to_chat_completion_request = staticmethod(
     _transform_bedrock_reasoning
 )
+
+
+_original_tool_call_invoke = factory._convert_to_bedrock_tool_call_invoke
+
+
+def _drop_blank_tool_input_keys(*args, **kwargs):
+    # Converse 400s on a blank toolUse.input key ("" or " ") for every model. pi
+    # creates one when it salvages malformed tool-call JSON (a GPT-6.2 Sol call,
+    # 2026-12-02), and once it is in history every later turn of that session fails.
+    # Both Converse call sites in factory resolve this name at call time, so patching
+    # the module attribute covers chat completions and Responses alike.
+    blocks = _original_tool_call_invoke(*args, **kwargs)
+    for block in blocks:
+        tool_input = (block.get("toolUse") or {}).get("input")
+        if isinstance(tool_input, dict) and any(not key.strip() for key in tool_input):
+            block["toolUse"]["input"] = {key: value for key, value in tool_input.items() if key.strip()}
+    return blocks
+
+
+factory._convert_to_bedrock_tool_call_invoke = _drop_blank_tool_input_keys
 
 
 class CodexBedrockCompatibility(CustomLogger):

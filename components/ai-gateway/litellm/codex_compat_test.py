@@ -2,9 +2,11 @@
 
 import asyncio
 import copy
+import json
 import unittest
 
 from codex_compat import proxy_handler_instance, LiteLLMCompletionResponsesConfig
+from litellm.litellm_core_utils.prompt_templates.factory import _bedrock_converse_messages_pt
 
 
 IMAGE = {"type": "input_image", "image_url": "data:image/png;base64,original", "detail": "original"}
@@ -116,6 +118,23 @@ class CompactionToolHistoryTest(unittest.TestCase):
         ]:
             self.assertIs(adapt(data), data)
             self.assertNotIn("tools", data)
+
+
+class BlankToolInputKeysTest(unittest.TestCase):
+    def test_blank_keys_are_dropped_before_converse(self):
+        # The pi session that 400ed on every turn: a salvaged tool call with a " " key.
+        messages = [
+            {"role": "user", "content": "run it"},
+            {"role": "assistant", "content": None, "tool_calls": [{
+                "id": "call_1", "type": "function",
+                "function": {"name": "codemode", "arguments": json.dumps({"code": "a", " ": "b", "": "c"})},
+            }]},
+            {"role": "tool", "tool_call_id": "call_1", "content": "SyntaxError"},
+        ]
+        converse = _bedrock_converse_messages_pt(
+            messages=messages, model="global.openai.gpt-6.2-sol", llm_provider="bedrock"
+        )
+        self.assertEqual(converse[1]["content"][0]["toolUse"]["input"], {"code": "a"})
 
 
 if __name__ == "__main__":
